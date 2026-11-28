@@ -1,5 +1,14 @@
 # cod3s-pycatshoo
 
+> **Archived.** This adapter moved into muscadet, as `muscadet.engines.pycatshoo`,
+> with muscadet 6.10.0 (6.0.10 on the 6.0 maintenance line). muscadet registers
+> the `pycatshoo` engine itself: nothing has to be installed beside it, and this
+> distribution should be uninstalled. A class that changes how a controller
+> behaves now derives from `muscadet.engines.pycatshoo.controller.ObjCtrl`.
+> The releases up to 0.3.0 stay available for the projects that pin them.
+
+The text below describes the last release, 0.3.0.
+
 PyCATSHOO engine adapter for [muscadet](https://github.com/edgemind-sas/muscadet)
 system declarations.
 
