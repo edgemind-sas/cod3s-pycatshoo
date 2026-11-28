@@ -44,7 +44,7 @@ dependencies = ["cod3s-pycatshoo"]
 
 [tool.uv.sources]
 cod3s-pycatshoo = { git = "https://github.com/edgemind-sas/cod3s-pycatshoo.git", rev = "0.3.0" }
-muscadet = { git = "https://github.com/edgemind-sas/muscadet.git", rev = "6.8.0" }
+muscadet = { git = "https://github.com/edgemind-sas/muscadet.git", rev = "6.9.0" }
 cod3s = { git = "https://github.com/edgemind-sas/cod3s.git", rev = "1.26.0" }
 ```
 
@@ -98,6 +98,12 @@ The adapter builds:
 | Controller (`ObjCtrl`) | `controller` | 0.3.0 |
 
 The other kinds are still built by muscadet's own classes.
+
+From muscadet 6.7.0 (6.0.7) on, this adapter alone builds a logic gate, and
+from 6.9.0 (6.0.9) on, a controller: muscadet declares them and carries no
+class of its own. A model class that only fixes the interfaces of a controller
+derives from `muscadet.ObjCtrl`, which is a declaration. A class that changes
+how a controller behaves derives from `cod3s_pycatshoo.controller.ObjCtrl`.
 
 ## Development
 

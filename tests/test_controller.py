@@ -1,11 +1,10 @@
 """A controller muscadet declares is built by this engine.
 
-The same regulated tank is built twice, by this engine's controller and by the
-one muscadet still carries, and the two are compared: the names they create,
-the document they are read back as, and the loop they drive.
+A regulated tank is built by this engine's controller and compared with what
+the controller muscadet carried created and did on the same model: the names,
+the document it is read back as, and the loop it drives.
 """
 
-import importlib.metadata
 import json
 
 import cod3s
@@ -29,6 +28,50 @@ INIT = 5.0
 ACTIVATE = 3.0
 RELEASE = 8.0
 STOPS = tuple(float(date) for date in range(1, 21))
+
+# What muscadet's own controller created and did on this model, measured on
+# muscadet 6.8.0, the last release that carried one. This engine's controller
+# gave the same on that release, where the two were compared side by side.
+# Not regenerated: a difference here is a behaviour change.
+MUSCADET_BOXES = {"tank_level_in": "tank", "fill_out": "fill", "echo_level_out": "echo"}
+MUSCADET_AUTOMATA = {"fill": ["CTRL_fill_band"], "echo": []}
+MUSCADET_PARAMS = ["fill_activate", "fill_release"]
+# (time, tank level, fill signal, source delivery) at every stop of the session.
+MUSCADET_TRACE = [
+    (0.0, 5.0, False, 2.0),
+    (1.0, 4.0, False, 0.0),
+    (2.0, 3.0, False, 0.0),
+    (2.000644, 2.999356, False, 0.0),
+    (2.000644, 2.999356, True, 0.0),
+    (2.000644, 2.999356, True, 0.0),
+    (3.0, 3.998713, True, 2.0),
+    (4.0, 4.998713, True, 2.0),
+    (5.0, 5.998713, True, 2.0),
+    (6.0, 6.998712, True, 2.0),
+    (7.0, 7.998712, True, 2.0),
+    (7.001896, 8.000609, True, 2.0),
+    (7.001896, 8.000609, False, 2.0),
+    (7.001896, 8.000609, False, 2.0),
+    (8.0, 7.002505, False, 0.0),
+    (9.0, 6.002505, False, 0.0),
+    (10.0, 5.002505, False, 0.0),
+    (11.0, 4.002505, False, 0.0),
+    (12.0, 3.002505, False, 0.0),
+    (12.003146, 2.999359, False, 0.0),
+    (12.003146, 2.999359, True, 0.0),
+    (12.003146, 2.999359, True, 0.0),
+    (13.0, 3.996213, True, 2.0),
+    (14.0, 4.996213, True, 2.0),
+    (15.0, 5.996213, True, 2.0),
+    (16.0, 6.996213, True, 2.0),
+    (17.0, 7.996213, True, 2.0),
+    (17.004394, 8.000606, True, 2.0),
+    (17.004394, 8.000606, False, 2.0),
+    (17.004394, 8.000606, False, 2.0),
+    (18.0, 7.005, False, 0.0),
+    (19.0, 6.005, False, 0.0),
+    (20.0, 5.005, False, 0.0),
+]
 
 
 def _regulated_tank(name="regulated_tank"):
@@ -133,19 +176,27 @@ def by_this_engine():
         drop_system(system)
 
 
-@pytest.fixture(scope="module")
-def by_muscadet():
-    """The same model with no engine advertised: muscadet's own controller."""
-    patch = pytest.MonkeyPatch()
-    patch.setattr(importlib.metadata, "entry_points", lambda group=None, **kw: [])
-    muscadet.engine.reset_engines()
-    system = _regulated_tank()
-    try:
-        return _observe(system)
-    finally:
-        drop_system(system)
-        patch.undo()
-        muscadet.engine.reset_engines()
+class RegulatedTankSensor(muscadet.ObjCtrl):
+    """A class of a model: a declaration that fixes its interfaces."""
+
+    def __init__(self, name, **kwargs):
+        super().__init__(
+            name,
+            controls_in=[{"name": "tank"}],
+            controls_out=[
+                {
+                    "name": "alarm",
+                    "kind": "bool",
+                    "emit": {
+                        "op": "compare",
+                        "input": "tank",
+                        "operator": ">=",
+                        "threshold": RELEASE,
+                    },
+                }
+            ],
+            **kwargs,
+        )
 
 
 def test_the_engine_declares_that_it_builds_controllers():
@@ -156,32 +207,31 @@ def test_the_engine_declares_that_it_builds_controllers():
         muscadet.engine.reset_engines()
 
 
-def test_a_controller_a_model_adds_is_this_engines(by_this_engine, by_muscadet):
+def test_a_controller_a_model_adds_is_this_engines(by_this_engine):
     assert by_this_engine["module"] == "cod3s_pycatshoo.controller"
     assert by_this_engine["interfaces"] == {
         "fill": "cod3s_pycatshoo.controller",
         "echo": "muscadet.capacity",
     }
-    assert by_muscadet["module"] == "muscadet.obj_ctrl"
+    assert muscadet.ObjCtrl.__module__ == "muscadet.controller"
 
 
-def test_it_creates_the_names_muscadets_controller_created(by_this_engine, by_muscadet):
-    assert by_this_engine["automata"]["fill"], "the band compiles to automata"
-    for what in ("boxes", "automata", "params"):
-        assert by_this_engine[what] == by_muscadet[what]
+def test_it_creates_the_names_muscadets_controller_created(by_this_engine):
+    assert by_this_engine["boxes"] == MUSCADET_BOXES
+    assert by_this_engine["automata"] == MUSCADET_AUTOMATA
+    assert by_this_engine["params"] == MUSCADET_PARAMS
 
 
-def test_it_reads_back_as_the_document_muscadet_declares(by_this_engine, by_muscadet):
+def test_it_reads_back_as_the_document_muscadet_declares(by_this_engine):
     read = by_this_engine["read_back"]
     assert read == by_this_engine["document"]["components"]["CTRL"]
     assert read["kind"] == "controller" and read["cls"] == "ObjCtrl"
     assert read["source_cls"] == "ObjCtrl" and read["label"] == "Level regulation"
-    assert by_this_engine["document"] == by_muscadet["document"]
 
 
-def test_it_drives_the_loop_muscadets_controller_drove(by_this_engine, by_muscadet):
+def test_it_drives_the_loop_muscadets_controller_drove(by_this_engine):
     trace = by_this_engine["trace"]
-    assert trace == by_muscadet["trace"]
+    assert trace == MUSCADET_TRACE
     signals = [signal for _, _, signal, _ in trace]
     # The band starts the source below ACTIVATE and stops it above RELEASE.
     assert signals[0] is False and True in signals
@@ -205,6 +255,19 @@ def test_a_document_holding_a_controller_is_rebuilt_by_this_engine(by_this_engin
         assert again["components"]["CTRL"] == by_this_engine["read_back"]
     finally:
         drop_system(rebuilt)
+
+
+def test_a_class_of_a_model_declares_and_this_engine_builds_it():
+    muscadet.engine.reset_engines()
+    system = muscadet.System("model_class")
+    try:
+        sensor = system.add_component(name="LA1", cls="RegulatedTankSensor")
+        assert type(sensor).__module__ == "cod3s_pycatshoo.controller"
+        assert list(sensor.controls_out) == ["alarm"]
+        read = declare.component_spec(sensor)
+        assert read["cls"] == "ObjCtrl" and read["source_cls"] == "RegulatedTankSensor"
+    finally:
+        drop_system(system)
 
 
 def test_a_key_no_controller_reads_is_refused_by_name():
